@@ -8,7 +8,7 @@
 Запуск: .venv/bin/python spark_box.py  → out/*.stl, out/assembly.stl, out/preview.png
 """
 from pathlib import Path
-from build123d import Box, Cylinder, Pos, Rot, Align, export_stl, Compound
+from build123d import Box, Cylinder, Pos, Rot, Align, export_stl, Compound, RegularPolygon, extrude, Plane, Polygon
 
 MIN = (Align.MIN, Align.MIN, Align.MIN)
 
@@ -48,8 +48,15 @@ GUSSET_OUT = 10.0       # вылет у дна
 GUSSET_H = 36.0         # высота по стенке
 GUSSET_T = 5.0          # толщина ребра
 GUSSET_STEPS = 24       # ступеньки 1.5 мм ≈ слои, печатается без поддержек (нависание < 45°)
-GUSSET_Y = [12.0, D / 2, D - 12.0]
+GUSSET_Y = [12.0, D - 12.0]   # v4: среднее ребро убрано, там соты
 TOP_GUSSETS = True     # v3: рёбра и сверху стенки, чтобы на стыке блоков сходились
+DUCT = True            # v4: рассекатель и скосы в рамке кулера — воздух не идёт мимо Spark по щелям
+THIN = 4.0             # v5: стенка 4 мм между полосами: снаружи выбрана ниша, по краям остаётся рамка 8 мм (штыри, ушки, винты рамки кулера)
+RIM_Y, RIM_Z = 18.0, 12.0  # ширина рамки спереди/сзади и сверху/снизу
+HEX = True             # v4: соты в боковинах и в дне вместо сплошных стенок и прорезей. Легче, быстрее, понятнее глазу
+HEX_F = 22.0           # сота в дне, под ключ (между параллельными гранями)
+HEX_WALL_F = 34.0      # сота в боковине: 3 штуки в ряд, по вершинам 39 мм (полоса 15..55 между ушками)
+HEX_T = 4.0            # перемычка между сотами
 
 PIN_XY = [(T / 2, 25), (T / 2, D - 25), (W - T / 2, 25), (W - T / 2, D - 25)]
 SCREW_Z = [15.0, 55.0]
@@ -65,7 +72,7 @@ def module():
     # вентиляция в дне: продольные прорези между рельсами и по краям
     rails = [(T + 20, T + 32), (W - T - 32, W - T - 20)]
     x = T + 6
-    while x + 8 <= W - T - 6:
+    while not HEX and x + 8 <= W - T - 6:
         if not any(x < b + 2 and x + 8 > a - 2 for a, b in rails):
             # v3: прорезь разбита на 3 части двумя поперечными перемычками BRIDGE мм —
             # иначе поперёк дно держится только на полосах спереди и сзади и прогибается
@@ -115,6 +122,29 @@ def module():
     # фаска во внутреннем углу стенка/дно ниже уровня Spark (там, где он не мешает)
     for xs in (T, W - T):
         m += Pos(xs, D / 2, FLOOR) * Rot(0, 45, 0) * Box(2.0, D - 2, 2.0, align=(Align.CENTER, Align.CENTER, Align.CENTER))
+    if THIN:
+        for xs in (-0.01, W - (T - THIN)):
+            m -= Pos(xs, RIM_Y, RIM_Z) * Box(T - THIN + 0.01, D - 2 * RIM_Y, H - 2 * RIM_Z, align=MIN)
+    if HEX:
+        r = HEX_F / 3 ** 0.5                       # радиус по вершинам
+        # боковины: один ряд крупных сот вершиной вверх (грани 60° — без поддержек), в полосе между ушками
+        rw = HEX_WALL_F / 3 ** 0.5
+        pw = HEX_WALL_F + HEX_T
+        for xs in (0, W - T):
+            for k in (-1, 0, 1):
+                m -= Pos(xs - 1, D / 2 + k * pw, H / 2) * Rot(0, 90, 0) * extrude(RegularPolygon(rw, 6), T + 2)
+        # дно: соты, кроме полос под рельсами и рамки по краю
+        R = r + HEX_T / 3 ** 0.5
+        dx, dy = 1.5 * R, HEX_F + HEX_T
+        j = 0
+        x = T + 5 + r
+        while x + r <= W - T - 5:
+            y = 8 + HEX_F / 2 + (dy / 2 if j % 2 else 0)
+            while y + HEX_F / 2 <= D - 8:
+                if not any(x + r > a - 2 and x - r < b + 2 for a, b in rails):
+                    m -= Pos(x, y, -1) * Rot(0, 0, 0) * extrude(RegularPolygon(r * 1.0, 6), FLOOR + 2)
+                y += dy
+            x += dx; j += 1
     # отверстия под винты рамки кулера в торцах стенок (спереди и сзади)
     for px in (T / 2, W - T / 2):
         for z in SCREW_Z:
@@ -129,6 +159,21 @@ def fanframe():
     f = Box(W, depth, hgt, align=MIN)
     f -= Pos(T, PLATE, 2) * Box(W_IN, depth, hgt - 4, align=MIN)
     cx, cz = W / 2, hgt / 2
+    if DUCT:
+        # v4: воздух только через Spark. Щели над и под Spark закрыты:
+        # клин за ступицей кулера (между блоками) и скосы сверху/снизу рамки. Грани клина ~18° от оси печати.
+        sp_lo, sp_hi = FLOOR + RAIL, FLOOR + RAIL + SP_H           # Spark в нижнем блоке рамки
+        mid_lo, mid_hi = sp_hi + 0.5, H + FLOOR - 0.5               # щель над нижним Spark до дна верхнего блока; щель 3 мм под Spark открыта — обдув рельсов и днища
+        tip = 3.0
+        for (z_lo, z_hi, mode) in ((mid_lo, mid_hi, 'mid'), (H + sp_hi + 0.5, hgt - 2, 'down')):
+            zc = (z_lo + z_hi) / 2
+            if mode == 'mid':
+                prof = [(PLATE, zc - tip / 2), (PLATE, zc + tip / 2), (depth, z_hi), (depth, z_lo)]
+            elif mode == 'up':
+                prof = [(PLATE, z_lo), (PLATE, z_lo + tip), (depth, z_hi), (depth, z_lo)]
+            else:
+                prof = [(PLATE, z_hi - tip), (PLATE, z_hi), (depth, z_hi), (depth, z_lo)]
+            f += extrude(Plane.YZ.offset(T + W_IN) * Polygon(*prof, align=None), amount=W_IN)  # полигон выдавливается в −X
     f -= Pos(cx, -1, cz) * Rot(-90, 0, 0) * Cylinder(FAN_HOLE / 2, PLATE + 2, align=(Align.CENTER, Align.CENTER, Align.MIN))
     for dx in (-FAN_PITCH / 2, FAN_PITCH / 2):
         for dz in (-FAN_PITCH / 2, FAN_PITCH / 2):
