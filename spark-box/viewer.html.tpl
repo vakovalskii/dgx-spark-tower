@@ -219,6 +219,10 @@ let camT = null;
 function setView(k) { const [x, y, z] = VIEWS[k]; camT = new THREE.Vector3(x, y, z); }
 document.querySelectorAll("[data-v]").forEach(b => b.onclick = () => setView(b.dataset.v));
 camera.position.set(...VIEWS.iso);
+// адрес вида #iso&ex=0 — для скриншотов и ссылок: вид и степень разборки
+{ const h = new URLSearchParams(location.hash.slice(1).replace(/^([a-z]+)(?=&|$)/, "v=$1"));
+  if (VIEWS[h.get("v")]) camera.position.set(...VIEWS[h.get("v")]);
+  if (h.has("ex")) { exT = exV = +h.get("ex"); ex.value = exT; } }
 
 // выбор детали
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(); let picked = null, down = null;

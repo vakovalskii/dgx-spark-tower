@@ -4,9 +4,9 @@
 Модель, нарезку, печать на Anycubic Kobra 2 и наблюдение за печатью вёл Claude Code. С человека — штангенциркуль,
 отвёртка и сборка.
 
-![3D-сборка](media/assembly-3d.png)
+![Башня в сборе](media/assembly-3d-assembled.png)
 
-![Сбоку: соты в стенках](media/assembly-3d-side.png)
+![Чуть разведено: блоки, Spark, рамки кулеров, стяжки](media/assembly-3d.png)
 
 3D-сборка с разборкой в браузере: скачайте [spark-box/spark-box-3d.html](spark-box/spark-box-3d.html) и откройте локально.
 
