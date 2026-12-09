@@ -35,7 +35,7 @@
 <div id="app">
   <aside>
     <h1>Коробка 4× DGX Spark</h1>
-    <div class="sub">Колонна из 4 блоков, 2 кулера 140 мм спереди. Kobra 2, PETG.</div>
+    <div class="sub">Колонна из 4 блоков, 2 кулера 140 мм спереди. Kobra 2, PLA.</div>
 
     <h2>Разборка</h2>
     <input id="explode" type="range" min="0" max="1" step="0.01" value="0.35">
@@ -77,7 +77,7 @@
       <tr><td>Блок питания 12 В с регулятором</td><td>1 шт</td></tr>
       <tr><td>Винт M3×40 DIN 965</td><td>16 шт</td></tr>
       <tr><td>Стяжки до 4,8 мм</td><td>12 шт</td></tr>
-      <tr><td>PETG</td><td>~1 кг</td></tr>
+      <tr><td>PLA (PETG — если без кулеров или жарко)</td><td>~0,8 кг</td></tr>
     </table>
   </aside>
   <div id="view"><div id="hint">Крутить — левая кнопка, двигать — правая, масштаб — колесо</div></div>
